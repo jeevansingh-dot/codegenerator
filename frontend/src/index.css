@@ -1,0 +1,120 @@
+/* =========================================
+FINAL PROFESSIONAL DARK THEME
+========================================= */
+*, *::before, *::after {
+  box-sizing: border-box !important;
+}
+
+html, body, #root {
+  min-height: 100vh !important;
+  background-color: #0b0f19 !important;
+  color: #f1f5f9 !important;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+}
+
+/* Page Backgrounds */
+.upload-page,
+.questions-page,
+.viva-page,
+.report-page,
+.peer-viva-page,
+.peer-viva-room,
+.peer-viva-results,
+.status {
+  min-height: 100vh !important;
+  background: radial-gradient(circle at top, #111827 0%, #0b0f19 100%) !important;
+  color: #f1f5f9 !important;
+  padding: 30px 20px;
+}
+
+/* Main Cards (Upload & Questions) */
+.upload-card,
+.question-card,
+.pvd-stat-card,
+.pvd-student-card,
+.pvd-panel,
+.pvd-question-list,
+.pvd-question-details {
+  background: #111827 !important;
+  border: 1px solid #1f2937 !important;
+  border-radius: 20px !important;
+  color: #f1f5f9 !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6) !important;
+  transition: all 0.3s ease !important;
+}
+
+.upload-card:hover,
+.question-card:hover {
+  border-color: #38bdf8 !important;
+  transform: translateY(-3px);
+  box-shadow: 0 25px 50px rgba(56, 189, 248, 0.15) !important;
+}
+
+/* Headings & Text Contrast Fix */
+.upload-card h1,
+.questions-header h1,
+.question-card h2,
+.pvd-panel h2 {
+  color: #f8fafc !important;
+  font-weight: 700;
+}
+
+.upload-card p,
+.questions-header p,
+.question-type,
+label {
+  color: #94a3b8 !important;
+}
+
+/* Inputs & File Selectors */
+input, textarea, select {
+  background: #0b0f19 !important;
+  border: 1px solid #334155 !important;
+  color: #f8fafc !important;
+  border-radius: 10px !important;
+  padding: 12px !important;
+}
+
+input:focus, textarea:focus, select:focus {
+  border-color: #38bdf8 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2) !important;
+}
+
+/* Question Type Selection Cards */
+.upload-card div[style*="border"],
+.upload-card div[class*="card"] {
+  background: #0b0f19 !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+/* Selected State */
+.upload-card div[style*="border-color: rgb"],
+.option.selected,
+.pvd-question-item.selected {
+  background: rgba(56, 189, 248, 0.1) !important;
+  border-color: #38bdf8 !important;
+  color: #38bdf8 !important;
+}
+
+/* Primary Action Buttons */
+.upload-card button,
+.pvd-download-button {
+  background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 10px !important;
+  padding: 14px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  box-shadow: 0 4px 16px rgba(2, 132, 199, 0.35) !important;
+  transition: all 0.25s ease !important;
+}
+
+.upload-card button:hover,
+.pvd-download-button:hover {
+  background: linear-gradient(135deg, #0369a1, #1d4ed8) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 8px 24px rgba(2, 132, 199, 0.5) !important;
+}
