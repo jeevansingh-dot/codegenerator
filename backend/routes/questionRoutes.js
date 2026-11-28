@@ -1,4 +1,3 @@
-
 const express = require("express");
 
 const Document = require("../models/Document");
@@ -30,7 +29,6 @@ router.post("/generate/:documentId", async (req, res) => {
       language,
     } = req.body || {};
 
-    // Validate question type
     if (!VALID_QUESTION_TYPES.includes(questionType)) {
       return res.status(400).json({
         message: "Invalid question type.",
@@ -38,7 +36,6 @@ router.post("/generate/:documentId", async (req, res) => {
       });
     }
 
-    // Validate question count
     const count = Number(questionCount);
 
     if (!Number.isInteger(count) || count < 1 || count > 50) {
@@ -47,7 +44,6 @@ router.post("/generate/:documentId", async (req, res) => {
       });
     }
 
-    // Find document
     const document = await Document.findById(documentId);
 
     if (!document) {
@@ -61,13 +57,13 @@ router.post("/generate/:documentId", async (req, res) => {
 
     console.log("\n==========================================");
     console.log("RAG QUESTION GENERATION");
+    console.log("Document ID:", documentId);
     console.log("Document:", document.fileName);
     console.log("Language:", vivaLanguage);
     console.log("Question type:", questionType);
     console.log("Requested question count:", count);
     console.log("==========================================");
 
-    // Search queries
     const searchQueries = [
       "What are the main technologies, programming languages, frameworks, databases and technical skills mentioned in this document?",
       "What projects, applications, features and technologies are described in this document?",
@@ -76,29 +72,28 @@ router.post("/generate/:documentId", async (req, res) => {
 
     const retrievedChunks = [];
 
-    // Vector search
     for (const query of searchQueries) {
-      console.log("Vector search:", query);
+      console.log("Vector search | documentId:", documentId);
 
-      const results = await searchRelevantChunks(query, 3);
+      const results = await searchRelevantChunks(query, 3, documentId);
       retrievedChunks.push(...results);
     }
 
-    // Remove duplicate chunks
+    console.log(
+      "Chunks come from files:",
+      [...new Set(retrievedChunks.map((chunk) => chunk.fileName))]
+    );
+
     const uniqueChunks = [];
     const seenTexts = new Set();
 
     for (const result of retrievedChunks) {
-      if (
-        result.text &&
-        !seenTexts.has(result.text)
-      ) {
+      if (result.text && !seenTexts.has(result.text)) {
         seenTexts.add(result.text);
         uniqueChunks.push(result);
       }
     }
 
-    // Sort by relevance
     uniqueChunks.sort((a, b) => (b.score || 0) - (a.score || 0));
 
     const topChunks = uniqueChunks.slice(0, 7);
@@ -110,19 +105,10 @@ router.post("/generate/:documentId", async (req, res) => {
       });
     }
 
-    // Create RAG context
     const context = topChunks
-      .map(
-        (chunk, index) =>
-          `--- Context ${index + 1} ---\n${chunk.text}`
-      )
+      .map((chunk, index) => `--- Context ${index + 1} ---\n${chunk.text}`)
       .join("\n\n");
 
-    console.log("RAG context created.");
-    console.log("Sending selected settings to Gemini...");
-
-    // IMPORTANT:
-    // geminiService.js must be updated to accept the third argument.
     const generatedResponse = await generateQuestions(
       context,
       vivaLanguage,
@@ -132,13 +118,11 @@ router.post("/generate/:documentId", async (req, res) => {
       }
     );
 
-    // Clean response
     const cleanedResponse = generatedResponse
       .replace(/```json/gi, "")
       .replace(/```/g, "")
       .trim();
 
-    // Parse JSON
     const parsedResponse = JSON.parse(cleanedResponse);
     const generatedQuestions = parsedResponse.questions;
 
@@ -146,24 +130,11 @@ router.post("/generate/:documentId", async (req, res) => {
       !Array.isArray(generatedQuestions) ||
       generatedQuestions.length === 0
     ) {
-      throw new Error(
-        "Gemini did not return a valid questions array."
-      );
+      throw new Error("Gemini did not return a valid questions array.");
     }
 
-    if (generatedQuestions.length !== count) {
-      console.warn(
-        `Requested ${count} questions, but Gemini returned ${generatedQuestions.length}.`
-      );
-    }
-
-    // Validate and normalize generated questions
     const questionsToSave = generatedQuestions.map((question, index) => {
-      if (
-        !question.question ||
-        !question.type ||
-        !question.idealAnswer
-      ) {
+      if (!question.question || !question.type || !question.idealAnswer) {
         throw new Error(
           `Generated question ${index + 1} is missing required fields.`
         );
@@ -174,27 +145,20 @@ router.post("/generate/:documentId", async (req, res) => {
         question: question.question,
         type: question.type,
         difficulty: question.difficulty || "Medium",
-        options: Array.isArray(question.options)
-          ? question.options
-          : [],
+        options: Array.isArray(question.options) ? question.options : [],
         idealAnswer: question.idealAnswer,
         hint: question.hint || "",
       };
     });
 
-    // Save new questions first. Keep existing questions if saving fails.
     const savedQuestions = await Question.insertMany(questionsToSave);
 
-    // Delete old questions only after new questions have been saved.
-    // This prevents losing the old set if generation or insertion fails.
     await Question.deleteMany({
       documentId,
       _id: { $nin: savedQuestions.map((question) => question._id) },
     });
 
     console.log(`${savedQuestions.length} questions saved.`);
-    console.log("Question type:", questionType);
-    console.log("Requested count:", count);
 
     return res.status(200).json({
       message: "Questions generated successfully using RAG.",
@@ -232,9 +196,7 @@ router.get("/:documentId", async (req, res) => {
       });
     }
 
-    const questions = await Question.find({
-      documentId,
-    }).sort({
+    const questions = await Question.find({ documentId }).sort({
       createdAt: 1,
     });
 

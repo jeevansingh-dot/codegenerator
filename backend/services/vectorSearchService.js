@@ -1,4 +1,3 @@
-const mongoose = require("mongoose");
 const Document = require("../models/Document");
 const { generateEmbedding } = require("./embeddingService");
 
@@ -17,64 +16,38 @@ function cosineSimilarity(vectorA, vectorB) {
         return 0;
     }
 
-    return (
-        dotProduct /
-        (Math.sqrt(magnitudeA) * Math.sqrt(magnitudeB))
-    );
+    return dotProduct / (Math.sqrt(magnitudeA) * Math.sqrt(magnitudeB));
 }
 
-async function searchRelevantChunks(query, limit = 3, documentId = null) {
+// documentId is REQUIRED now, so chunks never mix between PDFs
+async function searchRelevantChunks(query, limit = 3, documentId) {
+    if (!documentId) {
+        throw new Error("documentId is required for vector search.");
+    }
+
     try {
-        // 1. Convert query into embedding
         const queryVector = await generateEmbedding(query);
 
-        let documents;
+        const document = await Document.findById(documentId).lean();
 
-        if (documentId) {
-            // Search ONLY inside the given document (no cross-PDF mixing)
-            const document = await Document.findById(documentId).lean();
-            documents = document ? [document] : [];
-        } else {
-            // Fallback: old behaviour (all documents)
-            documents = await Document.aggregate([
-                {
-                    $vectorSearch: {
-                        index: "vector_index",
-                        path: "chunks.embedding",
-                        queryVector: queryVector,
-                        numCandidates: 50,
-                        limit: 5
-                    }
-                },
-                {
-                    $project: {
-                        fileName: 1,
-                        chunks: 1
-                    }
-                }
-            ]);
+        if (!document) {
+            throw new Error("Document not found for vector search.");
         }
 
-        // 2. Score chunks by cosine similarity
         const relevantChunks = [];
 
-        for (const document of documents) {
-            for (const chunk of document.chunks || []) {
-                if (!chunk.embedding || chunk.embedding.length === 0) {
-                    continue;
-                }
-
-                const score = cosineSimilarity(queryVector, chunk.embedding);
-
-                relevantChunks.push({
-                    fileName: document.fileName,
-                    text: chunk.text,
-                    score: score
-                });
+        for (const chunk of document.chunks || []) {
+            if (!chunk.embedding || chunk.embedding.length === 0) {
+                continue;
             }
+
+            relevantChunks.push({
+                fileName: document.fileName,
+                text: chunk.text,
+                score: cosineSimilarity(queryVector, chunk.embedding),
+            });
         }
 
-        // 3. Sort and return top chunks
         relevantChunks.sort((a, b) => b.score - a.score);
 
         return relevantChunks.slice(0, limit);
@@ -85,5 +58,5 @@ async function searchRelevantChunks(query, limit = 3, documentId = null) {
 }
 
 module.exports = {
-    searchRelevantChunks
+    searchRelevantChunks,
 };
