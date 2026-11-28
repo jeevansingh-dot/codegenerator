@@ -3,7 +3,8 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const dotenv = require("dotenv");
 dotenv.config();
-
+const k = process.env.GEMINI_API_KEY || "";
+console.log("KEY CHECK:", k.slice(0, 6), "len:", k.length);
 const app = express();
 
 // ===============================

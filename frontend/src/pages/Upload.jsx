@@ -3,7 +3,8 @@ import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 
-const API_BASE_URL = "https://codegenerator-ji1l.onrender.com";
+const API_BASE_URL =
+    import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 const QUESTION_TYPES = [
   { value: "MCQ", label: "MCQ", description: "Multiple-choice questions with options" },
