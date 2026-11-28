@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const Document = require("../models/Document");
 const { generateEmbedding } = require("./embeddingService");
 
@@ -22,50 +23,48 @@ function cosineSimilarity(vectorA, vectorB) {
     );
 }
 
-async function searchRelevantChunks(query, limit = 3) {
+async function searchRelevantChunks(query, limit = 3, documentId = null) {
     try {
         // 1. Convert query into embedding
         const queryVector = await generateEmbedding(query);
 
-        // 2. MongoDB Atlas Vector Search
-        const documents = await Document.aggregate([
-            {
-                $vectorSearch: {
-                    index: "vector_index",
-                    path: "chunks.embedding",
-                    queryVector: queryVector,
-                    numCandidates: 50,
-                    limit: 5
-                }
-            },
-            {
-                $project: {
-                    fileName: 1,
-                    chunks: 1,
-                    documentScore: {
-                        $meta: "vectorSearchScore"
+        let documents;
+
+        if (documentId) {
+            // Search ONLY inside the given document (no cross-PDF mixing)
+            const document = await Document.findById(documentId).lean();
+            documents = document ? [document] : [];
+        } else {
+            // Fallback: old behaviour (all documents)
+            documents = await Document.aggregate([
+                {
+                    $vectorSearch: {
+                        index: "vector_index",
+                        path: "chunks.embedding",
+                        queryVector: queryVector,
+                        numCandidates: 50,
+                        limit: 5
+                    }
+                },
+                {
+                    $project: {
+                        fileName: 1,
+                        chunks: 1
                     }
                 }
-            }
-        ]);
+            ]);
+        }
 
-        // 3. Find most relevant chunks
+        // 2. Score chunks by cosine similarity
         const relevantChunks = [];
 
         for (const document of documents) {
-            for (const chunk of document.chunks) {
-
-                if (
-                    !chunk.embedding ||
-                    chunk.embedding.length === 0
-                ) {
+            for (const chunk of document.chunks || []) {
+                if (!chunk.embedding || chunk.embedding.length === 0) {
                     continue;
                 }
 
-                const score = cosineSimilarity(
-                    queryVector,
-                    chunk.embedding
-                );
+                const score = cosineSimilarity(queryVector, chunk.embedding);
 
                 relevantChunks.push({
                     fileName: document.fileName,
@@ -75,20 +74,12 @@ async function searchRelevantChunks(query, limit = 3) {
             }
         }
 
-        // 4. Sort chunks by similarity
-        relevantChunks.sort(
-            (a, b) => b.score - a.score
-        );
+        // 3. Sort and return top chunks
+        relevantChunks.sort((a, b) => b.score - a.score);
 
-        // 5. Return top relevant chunks
         return relevantChunks.slice(0, limit);
-
     } catch (error) {
-        console.error(
-            "Vector Search Error:",
-            error.message
-        );
-
+        console.error("Vector Search Error:", error.message);
         throw error;
     }
 }
